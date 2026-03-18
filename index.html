@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#b91c1c" />
+  <title>Triage Intake Support Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            medicalRed: '#b91c1c'
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
+  <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <header class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h1 class="text-2xl font-bold sm:text-3xl">Triage Intake Support Tool</h1>
+      <p class="mt-2 text-sm text-slate-600">Captures vital signs, computes shock index, and logs structured intake data.</p>
+    </header>
+
+    <section id="banner" class="mt-4 hidden rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800" aria-live="polite"></section>
+
+    <section class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <article class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold">Patient Intake Form</h2>
+        <form id="triageForm" class="mt-4 space-y-4" novalidate>
+          <div>
+            <label for="patientName" class="mb-1 block text-sm font-semibold">Patient Name</label>
+            <input id="patientName" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200" />
+            <p id="err-patientName" class="mt-1 min-h-5 text-sm text-red-700"></p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="bpSystolic" class="mb-1 block text-sm font-semibold">BP Systolic</label>
+              <input id="bpSystolic" type="number" inputmode="numeric" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200" />
+              <p id="err-bpSystolic" class="mt-1 min-h-5 text-sm text-red-700"></p>
+            </div>
+            <div>
+              <label for="bpDiastolic" class="mb-1 block text-sm font-semibold">BP Diastolic</label>
+              <input id="bpDiastolic" type="number" inputmode="numeric" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200" />
+              <p id="err-bpDiastolic" class="mt-1 min-h-5 text-sm text-red-700"></p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="heartRate" class="mb-1 block text-sm font-semibold">Heart Rate</label>
+              <input id="heartRate" type="number" inputmode="numeric" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200" />
+              <p id="err-heartRate" class="mt-1 min-h-5 text-sm text-red-700"></p>
+            </div>
+            <div>
+              <label for="respRate" class="mb-1 block text-sm font-semibold">Respiratory Rate</label>
+              <input id="respRate" type="number" inputmode="numeric" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200" />
+              <p id="err-respRate" class="mt-1 min-h-5 text-sm text-red-700"></p>
+            </div>
+          </div>
+
+          <div>
+            <label for="mechanism" class="mb-1 block text-sm font-semibold">Mechanism / Chief Concern</label>
+            <textarea id="mechanism" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-medicalRed focus:ring-2 focus:ring-red-200"></textarea>
+            <p id="err-mechanism" class="mt-1 min-h-5 text-sm text-red-700"></p>
+          </div>
+
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">Live Shock Index Preview</p>
+            <p id="liveSi" class="mt-1 text-sm text-slate-800">Waiting for systolic BP and heart rate.</p>
+          </div>
+
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <button id="submitBtn" type="submit" class="inline-flex flex-1 items-center justify-center rounded-lg bg-medicalRed px-4 py-3 text-base font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60">Save Intake</button>
+            <button id="resetBtn" type="button" class="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-50">New Entry</button>
+          </div>
+        </form>
+      </article>
+
+      <div class="space-y-6">
+        <article class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-live="polite">
+          <h2 class="text-lg font-semibold">Results</h2>
+          <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-slate-200 p-3 sm:col-span-2">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">Result State</dt>
+              <dd id="resultState" class="mt-1 text-sm font-semibold text-slate-900">Preview</dd>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">Shock Index</dt>
+              <dd id="resultShockIndex" class="mt-1 text-lg font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">SI Band</dt>
+              <dd id="resultSiBand" class="mt-1 text-lg font-semibold text-slate-900">—</dd>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3 sm:col-span-2">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">Decision Support Note</dt>
+              <dd id="resultNote" class="mt-1 text-sm text-slate-800">No submission yet.</dd>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3 sm:col-span-2">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-slate-600">Save Status</dt>
+              <dd id="resultSaveStatus" class="mt-1 text-sm font-semibold text-slate-800">Waiting for submit.</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm" aria-live="polite">
+          <h2 class="text-lg font-semibold">Latest Saved Case</h2>
+          <dl class="mt-4 space-y-3 text-sm">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-2">
+              <dt class="font-semibold text-slate-600">Case ID</dt>
+              <dd id="latestCaseId" class="text-right text-slate-900">—</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-2">
+              <dt class="font-semibold text-slate-600">Time Saved</dt>
+              <dd id="latestTime" class="text-right text-slate-900">—</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-2">
+              <dt class="font-semibold text-slate-600">Last Submitted Patient</dt>
+              <dd id="latestPatient" class="text-right text-slate-900">—</dd>
+            </div>
+            <div class="flex items-start justify-between gap-4">
+              <dt class="font-semibold text-slate-600">Save Result</dt>
+              <dd id="latestStatus" class="text-right font-semibold text-slate-900">—</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const WEBHOOK_URL = 'https://rance-n8n.duckdns.org/webhook/b5b7f622-c0d7-4c48-88a6-45637237d759';
+
+    const triageForm = document.getElementById('triageForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const banner = document.getElementById('banner');
+
+    const fields = {
+      patientName: document.getElementById('patientName'),
+      bpSystolic: document.getElementById('bpSystolic'),
+      bpDiastolic: document.getElementById('bpDiastolic'),
+      heartRate: document.getElementById('heartRate'),
+      respRate: document.getElementById('respRate'),
+      mechanism: document.getElementById('mechanism')
+    };
+
+    const errors = {
+      patientName: document.getElementById('err-patientName'),
+      bpSystolic: document.getElementById('err-bpSystolic'),
+      bpDiastolic: document.getElementById('err-bpDiastolic'),
+      heartRate: document.getElementById('err-heartRate'),
+      respRate: document.getElementById('err-respRate'),
+      mechanism: document.getElementById('err-mechanism')
+    };
+
+    const resultShockIndex = document.getElementById('resultShockIndex');
+    const resultSiBand = document.getElementById('resultSiBand');
+    const resultNote = document.getElementById('resultNote');
+    const resultSaveStatus = document.getElementById('resultSaveStatus');
+    const resultState = document.getElementById('resultState');
+    const latestCaseId = document.getElementById('latestCaseId');
+    const latestTime = document.getElementById('latestTime');
+    const latestPatient = document.getElementById('latestPatient');
+    const latestStatus = document.getElementById('latestStatus');
+    const liveSi = document.getElementById('liveSi');
+
+    function toNumber(value) {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    function toLocalTime(date) {
+      return new Date(date).toLocaleString();
+    }
+
+    function generateCaseId() {
+      const now = new Date();
+      const pad = (v) => String(v).padStart(2, '0');
+      return `CASE-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    }
+
+    function clearErrors() {
+      Object.keys(errors).forEach((key) => {
+        errors[key].textContent = '';
+      });
+    }
+
+    function setError(fieldKey, message) {
+      errors[fieldKey].textContent = message;
+    }
+
+    function validateForm() {
+      clearErrors();
+      let valid = true;
+
+      const patientName = fields.patientName.value.trim();
+      const mechanism = fields.mechanism.value.trim();
+      const bpSystolic = toNumber(fields.bpSystolic.value);
+      const bpDiastolic = toNumber(fields.bpDiastolic.value);
+      const heartRate = toNumber(fields.heartRate.value);
+      const respRate = toNumber(fields.respRate.value);
+
+      if (!patientName) {
+        valid = false;
+        setError('patientName', 'Patient name is required.');
+      }
+
+      if (bpSystolic === null) {
+        valid = false;
+        setError('bpSystolic', 'BP systolic is required.');
+      } else if (bpSystolic < 40 || bpSystolic > 300) {
+        valid = false;
+        setError('bpSystolic', 'Enter a value between 40 and 300.');
+      }
+
+      if (bpDiastolic === null) {
+        valid = false;
+        setError('bpDiastolic', 'BP diastolic is required.');
+      } else if (bpDiastolic < 20 || bpDiastolic > 200) {
+        valid = false;
+        setError('bpDiastolic', 'Enter a value between 20 and 200.');
+      }
+
+      if (heartRate === null) {
+        valid = false;
+        setError('heartRate', 'Heart rate is required.');
+      } else if (heartRate < 20 || heartRate > 300) {
+        valid = false;
+        setError('heartRate', 'Enter a value between 20 and 300.');
+      }
+
+      if (respRate === null) {
+        valid = false;
+        setError('respRate', 'Respiratory rate is required.');
+      } else if (respRate < 5 || respRate > 80) {
+        valid = false;
+        setError('respRate', 'Enter a value between 5 and 80.');
+      }
+
+      if (!mechanism) {
+        valid = false;
+        setError('mechanism', 'Mechanism / chief concern is required.');
+      }
+
+      return valid;
+    }
+
+    function computeSiBand(shockIndex) {
+      if (shockIndex === null) return 'needs_clinician_review';
+      if (shockIndex > 1) return 'si_high';
+      if (shockIndex > 0.9) return 'si_elevated';
+      return 'si_normal';
+    }
+
+    function updateLivePreview() {
+      const bpSystolic = toNumber(fields.bpSystolic.value);
+      const heartRate = toNumber(fields.heartRate.value);
+
+      if (bpSystolic === null || bpSystolic <= 0 || heartRate === null) {
+        liveSi.textContent = 'Waiting for systolic BP and heart rate.';
+        liveSi.classList.remove('text-red-700', 'text-amber-700', 'text-slate-800');
+        liveSi.classList.add('text-slate-800');
+        return;
+      }
+
+      const shockIndex = Number((heartRate / bpSystolic).toFixed(2));
+      const siBand = computeSiBand(shockIndex);
+      liveSi.textContent = `Shock Index ${shockIndex}; band: ${siBand}.`;
+      liveSi.classList.remove('text-red-700', 'text-amber-700', 'text-slate-800');
+      if (siBand === 'si_high') {
+        liveSi.classList.add('text-red-700');
+      } else if (siBand === 'si_elevated') {
+        liveSi.classList.add('text-amber-700');
+      } else {
+        liveSi.classList.add('text-slate-800');
+      }
+    }
+
+    function setSubmitting(isSubmitting) {
+      submitBtn.disabled = isSubmitting;
+      submitBtn.textContent = isSubmitting ? 'Saving...' : 'Save Intake';
+    }
+
+    function showBanner(message, isSuccess) {
+      banner.classList.remove('hidden', 'border-green-200', 'bg-green-50', 'text-green-800', 'border-red-200', 'bg-red-50', 'text-red-800');
+      banner.classList.add(isSuccess ? 'border-green-200' : 'border-red-200');
+      banner.classList.add(isSuccess ? 'bg-green-50' : 'bg-red-50');
+      banner.classList.add(isSuccess ? 'text-green-800' : 'text-red-800');
+      banner.textContent = message;
+    }
+
+    function updateResults(result, saveMessage) {
+      resultShockIndex.textContent = result.shock_index ?? '—';
+      resultSiBand.textContent = result.si_band || 'needs_clinician_review';
+      resultNote.textContent = result.decision_support_note || 'No note returned.';
+      resultSaveStatus.textContent = saveMessage;
+    }
+
+    function setResultState(state, isSaved) {
+      resultState.textContent = state;
+      resultState.classList.remove('text-green-700', 'text-amber-700', 'text-slate-900');
+      if (isSaved) {
+        resultState.classList.add('text-green-700');
+      } else if (state.toLowerCase().includes('not saved')) {
+        resultState.classList.add('text-amber-700');
+      } else {
+        resultState.classList.add('text-slate-900');
+      }
+    }
+
+    function updateSavedResultsFromBackend(result, saveMessage) {
+      const hasBackendResult =
+        result &&
+        result.shock_index !== undefined &&
+        result.si_band &&
+        result.decision_support_note;
+
+      if (!hasBackendResult) {
+        updateResults(
+          {
+            shock_index: '—',
+            si_band: 'not available',
+            decision_support_note: 'Saved, but structured values were not returned by backend.'
+          },
+          saveMessage
+        );
+        setResultState('Saved Result (partial)', true);
+        return;
+      }
+
+      updateResults(
+        {
+          shock_index: result.shock_index,
+          si_band: result.si_band,
+          decision_support_note: result.decision_support_note
+        },
+        saveMessage
+      );
+      setResultState('Saved Result', true);
+    }
+
+    function updatePreviewNotSaved(shockIndex, siBand, decisionSupportNote, saveMessage) {
+      updateResults(
+        {
+          shock_index: shockIndex ?? '—',
+          si_band: siBand || 'needs_clinician_review',
+          decision_support_note: decisionSupportNote
+        },
+        saveMessage
+      );
+      setResultState('Preview (not saved)', false);
+    }
+
+    function updateLatest(caseId, patientName, isSuccess) {
+      latestCaseId.textContent = caseId || '—';
+      latestTime.textContent = toLocalTime(new Date());
+      latestPatient.textContent = patientName || '—';
+      latestStatus.textContent = isSuccess ? 'Saved' : 'Failed';
+      latestStatus.classList.remove('text-green-700', 'text-red-700');
+      latestStatus.classList.add(isSuccess ? 'text-green-700' : 'text-red-700');
+    }
+
+    async function submitIntake() {
+      const caseId = generateCaseId();
+      const payload = {
+        case_id: caseId,
+        patient_name: fields.patientName.value.trim(),
+        bp_systolic: toNumber(fields.bpSystolic.value),
+        bp_diastolic: toNumber(fields.bpDiastolic.value),
+        hr: toNumber(fields.heartRate.value),
+        rr: toNumber(fields.respRate.value),
+        mechanism: fields.mechanism.value.trim()
+      };
+
+      const shockIndex = payload.bp_systolic > 0
+        ? Number((payload.hr / payload.bp_systolic).toFixed(2))
+        : null;
+      const siBand = computeSiBand(shockIndex);
+      const decisionSupportNote = shockIndex === null
+        ? 'Missing or invalid vital signs; clinician review required.'
+        : `Shock Index ${shockIndex}; band: ${siBand}; clinician review required.`;
+
+      setSubmitting(true);
+
+      try {
+        const response = await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const rawResult = await response.json();
+        const result = Array.isArray(rawResult) ? (rawResult[0] || {}) : rawResult;
+
+        if (!response.ok || result.ok !== true) {
+          throw new Error(result?.error || `Unexpected backend response (status ${response.status}).`);
+        }
+
+        const savedRow = result.sheet_write_row || result.row || 'n/a';
+        const savedSheet = result.sheet_name || result.sheet || 'n/a';
+        updateSavedResultsFromBackend(result, `Intake logged successfully (row ${savedRow}, sheet ${savedSheet}).`);
+        updateLatest(result.case_id || caseId, payload.patient_name, true);
+        showBanner('Intake logged successfully.', true);
+        triageForm.reset();
+        clearErrors();
+        updateLivePreview();
+        fields.patientName.focus();
+      } catch (error) {
+        updatePreviewNotSaved(shockIndex, siBand, decisionSupportNote, `Save failed: ${error.message}`);
+        updateLatest(caseId, payload.patient_name, false);
+        showBanner(`Save failed: ${error.message}`, false);
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
+    function resetForm() {
+      triageForm.reset();
+      clearErrors();
+      liveSi.textContent = 'Waiting for systolic BP and heart rate.';
+      resultShockIndex.textContent = '—';
+      resultSiBand.textContent = '—';
+      resultNote.textContent = 'No submission yet.';
+      resultSaveStatus.textContent = 'Waiting for submit.';
+      setResultState('Preview', false);
+      banner.classList.add('hidden');
+      fields.patientName.focus();
+    }
+
+    triageForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!validateForm()) return;
+      await submitIntake();
+    });
+
+    Object.values(fields).forEach((input) => {
+      input.addEventListener('input', () => {
+        validateForm();
+        updateLivePreview();
+      });
+    });
+
+    [fields.patientName, fields.bpSystolic, fields.bpDiastolic, fields.heartRate, fields.respRate].forEach((input) => {
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          triageForm.requestSubmit();
+        }
+      });
+    });
+
+    resetBtn.addEventListener('click', resetForm);
+    setResultState('Preview', false);
+    updateLivePreview();
+  </script>
+</body>
+</html>
